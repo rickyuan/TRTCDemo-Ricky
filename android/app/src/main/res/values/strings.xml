@@ -66,6 +66,15 @@
     <string name="chat_login_failed">Chat login failed: %1$d %2$s</string>
     <string name="send_failed">Send failed: %1$d %2$s</string>
 
+    <!-- Network quality & stats -->
+    <string name="nq_excellent">Excellent</string>
+    <string name="nq_good">Good</string>
+    <string name="nq_fair">Fair</string>
+    <string name="nq_poor">Poor</string>
+    <string name="nq_bad">Bad</string>
+    <string name="nq_down">Disconnected</string>
+    <string name="weak_network">⚠ Poor network quality</string>
+
     <!-- Screen share notification -->
     <string name="notif_channel_name">Screen Share</string>
     <string name="notif_channel_desc">TRTC screen share is running</string>

@@ -7,6 +7,7 @@ import com.tencent.rtmp.ui.TXCloudVideoView
 import com.tencent.trtc.TRTCCloud
 import com.tencent.trtc.TRTCCloudDef
 import com.tencent.trtc.TRTCCloudListener
+import com.tencent.trtc.TRTCStatistics
 import org.json.JSONObject
 
 /**
@@ -257,6 +258,25 @@ class TRTCManager(private val context: Context) {
          * @param isFinal      True = final result for this phrase; false = interim/streaming.
          */
         fun onTranscriptionMessage(userId: String, text: String, translations: Map<String, String>, isFinal: Boolean) {}
+
+        /**
+         * Called periodically with network quality for local and remote users.
+         * @param localQuality  0=unknown, 1=excellent, 2=good, 3=fair, 4=poor, 5=bad, 6=down
+         * @param remoteQuality 0=unknown, 1=excellent, 2=good, 3=fair, 4=poor, 5=bad, 6=down
+         */
+        fun onNetworkQuality(localQuality: Int, remoteQuality: Int) {}
+
+        /**
+         * Called every 2 seconds with call statistics.
+         * @param rtt          Round-trip time in ms.
+         * @param upLoss       Uplink packet loss percentage.
+         * @param downLoss     Downlink packet loss percentage.
+         * @param sendBitrate  Total send bitrate in kbps.
+         * @param recvBitrate  Total receive bitrate in kbps.
+         * @param sendFps      Send video frame rate.
+         * @param recvFps      Receive video frame rate.
+         */
+        fun onCallStatistics(rtt: Int, upLoss: Int, downLoss: Int, sendBitrate: Int, recvBitrate: Int, sendFps: Int, recvFps: Int) {}
     }
 
     // ── Internal TRTC callbacks ────────────────────────────────────────────────
@@ -316,6 +336,36 @@ class TRTCManager(private val context: Context) {
             Log.d(TAG, "onScreenCaptureStopped: reason=$reason")
             isScreenSharing = false
             listener?.onScreenCaptureStopped(reason)
+        }
+
+        override fun onNetworkQuality(localQuality: TRTCCloudDef.TRTCQuality, remoteQuality: ArrayList<TRTCCloudDef.TRTCQuality>?) {
+            val localQ = localQuality.quality
+            // For 1v1, use the first remote user's quality (excluding bots)
+            val remoteQ = remoteQuality
+                ?.firstOrNull { !it.userId.startsWith("trtc_bot_") }
+                ?.quality ?: 0
+            Log.d(TAG, "onNetworkQuality local=$localQ remote=$remoteQ")
+            listener?.onNetworkQuality(localQ, remoteQ)
+        }
+
+        override fun onStatistics(statistics: TRTCStatistics) {
+            val rtt = statistics.rtt
+            val upLoss = statistics.upLoss
+            val downLoss = statistics.downLoss
+            // Sum up send/recv bitrate and fps from local/remote stats
+            var sendBitrate = 0
+            var recvBitrate = 0
+            var sendFps = 0
+            var recvFps = 0
+            statistics.localArray?.forEach { local ->
+                sendBitrate += local.videoBitrate
+                sendFps = maxOf(sendFps, local.frameRate)
+            }
+            statistics.remoteArray?.forEach { remote ->
+                recvBitrate += remote.videoBitrate
+                recvFps = maxOf(recvFps, remote.frameRate)
+            }
+            listener?.onCallStatistics(rtt, upLoss, downLoss, sendBitrate, recvBitrate, sendFps, recvFps)
         }
 
         /**

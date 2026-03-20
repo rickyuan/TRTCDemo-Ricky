@@ -1,6 +1,8 @@
 package com.trtcdemo
 
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -87,6 +89,12 @@ class CallActivity : AppCompatActivity() {
         }
     }
 
+    private var statsVisible = false
+
+    private val weakNetworkHideRunnable = Runnable {
+        binding.tvWeakNetwork.visibility = View.GONE
+    }
+
     private val subtitleHideRunnable = Runnable {
         binding.subtitleOverlay.visibility = View.GONE
     }
@@ -116,6 +124,7 @@ class CallActivity : AppCompatActivity() {
     override fun onDestroy() {
         timerHandler.removeCallbacks(timerRunnable)
         timerHandler.removeCallbacks(subtitleHideRunnable)
+        timerHandler.removeCallbacks(weakNetworkHideRunnable)
         trtcMgr.destroy()
         signaling.disconnect()
         super.onDestroy()
@@ -166,6 +175,12 @@ class CallActivity : AppCompatActivity() {
         }
 
         binding.btnScreenShare.setOnClickListener { toggleScreenShare() }
+
+        // Tap timer to toggle stats panel
+        binding.tvTimer.setOnClickListener {
+            statsVisible = !statsVisible
+            binding.layoutStats.visibility = if (statsVisible) View.VISIBLE else View.GONE
+        }
     }
 
     // ── TRTC ───────────────────────────────────────────────────────────────────
@@ -245,6 +260,14 @@ class CallActivity : AppCompatActivity() {
 
             override fun onTranscriptionMessage(userId: String, text: String, translations: Map<String, String>, isFinal: Boolean) {
                 showSubtitle(text, translations, isFinal)
+            }
+
+            override fun onNetworkQuality(localQuality: Int, remoteQuality: Int) {
+                runOnUiThread { updateNetworkQualityUI(localQuality, remoteQuality) }
+            }
+
+            override fun onCallStatistics(rtt: Int, upLoss: Int, downLoss: Int, sendBitrate: Int, recvBitrate: Int, sendFps: Int, recvFps: Int) {
+                runOnUiThread { updateStatsUI(rtt, upLoss, downLoss, sendBitrate, recvBitrate, sendFps, recvFps) }
             }
         }
 
@@ -397,10 +420,45 @@ class CallActivity : AppCompatActivity() {
         }
     }
 
+    // ── Network Quality & Stats ─────────────────────────────────────────────────
+
+    private fun updateNetworkQualityUI(localQuality: Int, remoteQuality: Int) {
+        // Use worse of local/remote
+        val quality = maxOf(localQuality, remoteQuality)
+        val (color, label) = when (quality) {
+            1 -> Color.parseColor("#34C759") to getString(R.string.nq_excellent)
+            2 -> Color.parseColor("#30D158") to getString(R.string.nq_good)
+            3 -> Color.parseColor("#FFD60A") to getString(R.string.nq_fair)
+            4 -> Color.parseColor("#FF9500") to getString(R.string.nq_poor)
+            5 -> Color.parseColor("#FF3B30") to getString(R.string.nq_bad)
+            6 -> Color.parseColor("#FF3B30") to getString(R.string.nq_down)
+            else -> Color.GRAY to "--"
+        }
+        binding.viewNetworkDot.backgroundTintList = ColorStateList.valueOf(color)
+        binding.tvNetworkQuality.text = label
+        binding.tvNetworkQuality.setTextColor(color)
+
+        // Show weak network warning for quality >= 4
+        if (quality >= 4) {
+            timerHandler.removeCallbacks(weakNetworkHideRunnable)
+            binding.tvWeakNetwork.visibility = View.VISIBLE
+            timerHandler.postDelayed(weakNetworkHideRunnable, 4000)
+        }
+    }
+
+    private fun updateStatsUI(rtt: Int, upLoss: Int, downLoss: Int, sendBitrate: Int, recvBitrate: Int, sendFps: Int, recvFps: Int) {
+        if (!statsVisible) return
+        binding.tvStatsRtt.text = "RTT: ${rtt}ms"
+        binding.tvStatsBitrate.text = "↑${sendBitrate}kbps ↓${recvBitrate}kbps"
+        binding.tvStatsFps.text = "FPS: ↑${sendFps} ↓${recvFps}"
+        binding.tvStatsLoss.text = "Loss: ↑${upLoss}% ↓${downLoss}%"
+    }
+
     // ── Hangup ─────────────────────────────────────────────────────────────────
     private fun hangup() {
         timerHandler.removeCallbacks(timerRunnable)
         timerHandler.removeCallbacks(subtitleHideRunnable)
+        timerHandler.removeCallbacks(weakNetworkHideRunnable)
         stopTranscription()
         val target = remoteUserId ?: toUserId
         if (target != null) {

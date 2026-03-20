@@ -39,6 +39,22 @@ const STRINGS = {
     btnCamera:       'Camera',
     btnHangUp:       'Hang Up',
     langToggle:      '中文',
+    statsTitle:      'Call Statistics',
+    statRtt:         'RTT',
+    statUpload:      'Upload',
+    statDownload:    'Download',
+    statFps:         'Video FPS',
+    statResolution:  'Resolution',
+    statLoss:        'Packet Loss',
+    nqExcellent:     'Excellent',
+    nqGood:          'Good',
+    nqFair:          'Fair',
+    nqPoor:          'Poor',
+    nqBad:           'Bad',
+    nqDown:          'Disconnected',
+    weakNetwork:     'Poor network quality, video may be affected',
+    reconnecting:    'Reconnecting...',
+    reconnected:     'Connection restored',
     // Dynamic
     statusLoggingIn: 'Connecting to Chat SDK...',
     statusLoggedIn:  (id) => `Logged in, waiting for call (${id})`,
@@ -76,6 +92,22 @@ const STRINGS = {
     btnCamera:       '摄像头',
     btnHangUp:       '挂断',
     langToggle:      'EN',
+    statsTitle:      '通话统计',
+    statRtt:         '延迟',
+    statUpload:      '上行',
+    statDownload:    '下行',
+    statFps:         '视频帧率',
+    statResolution:  '分辨率',
+    statLoss:        '丢包率',
+    nqExcellent:     '极好',
+    nqGood:          '良好',
+    nqFair:          '一般',
+    nqPoor:          '较差',
+    nqBad:           '很差',
+    nqDown:          '断开',
+    weakNetwork:     '网络较差，视频可能受影响',
+    reconnecting:    '正在重连...',
+    reconnected:     '连接已恢复',
     // Dynamic
     statusLoggingIn: '正在连接 Chat SDK...',
     statusLoggedIn:  (id) => `已登录，等待来电 (${id})`,
@@ -133,6 +165,13 @@ function applyLanguage() {
   if (micLabel)    micLabel.textContent    = t('btnMute');
   if (camLabel)    camLabel.textContent    = t('btnCamera');
   if (hangupLabel) hangupLabel.textContent = t('btnHangUp');
+
+  // Stats panel
+  const statsTitle = document.querySelector('.stats-title');
+  if (statsTitle) statsTitle.textContent = t('statsTitle');
+  const statLabels = document.querySelectorAll('.stat-label');
+  const labelKeys = ['statRtt', 'statUpload', 'statDownload', 'statFps', 'statResolution', 'statLoss'];
+  statLabels.forEach((el, i) => { if (labelKeys[i]) el.textContent = t(labelKeys[i]); });
 }
 
 // ─── State ───────────────────────────────────────────────────────────────────
@@ -149,6 +188,11 @@ const state = {
   callSeconds: 0,
   screenShareActive: false,
   remoteUserId: null,
+  statsInterval: null,
+  volumeInterval: null,
+  networkQuality: 0,        // 0=unknown, 1=excellent, 2=good, 3=fair, 4=poor, 5=bad, 6=down
+  weakNetworkTimer: null,
+  statsVisible: false,
 };
 
 // ─── DOM ──────────────────────────────────────────────────────────────────────
@@ -279,6 +323,113 @@ function showSubtitle(originalText, translations, isFinal) {
   if (isFinal) {
     subtitleHideTimer = setTimeout(() => overlay.classList.add('hidden'), 5000);
   }
+}
+
+// ─── Network Quality & Stats ─────────────────────────────────────────────────
+
+const NQ_LEVELS = ['', 'excellent', 'good', 'fair', 'poor', 'bad', 'down'];
+const NQ_LABELS = { excellent: 'nqExcellent', good: 'nqGood', fair: 'nqFair', poor: 'nqPoor', bad: 'nqBad', down: 'nqDown' };
+
+function updateNetworkQuality(quality) {
+  // quality: 1=excellent .. 6=down, 0=unknown
+  state.networkQuality = quality;
+  const level = NQ_LEVELS[quality] || '';
+  const indicator = $('network-quality');
+  if (!indicator) return;
+  indicator.dataset.quality = level;
+  const label = indicator.querySelector('.nq-label');
+  if (label) label.textContent = level ? t(NQ_LABELS[level] || level) : '--';
+
+  // Show weak network warning for quality >= 4 (poor or worse)
+  if (quality >= 4 && state.inCall) {
+    showWeakNetworkWarning();
+  }
+}
+
+function showWeakNetworkWarning() {
+  const toast = $('weak-network-toast');
+  const msg = $('weak-network-msg');
+  if (!toast) return;
+  msg.textContent = t('weakNetwork');
+  toast.classList.remove('hidden');
+  clearTimeout(state.weakNetworkTimer);
+  state.weakNetworkTimer = setTimeout(() => toast.classList.add('hidden'), 4000);
+}
+
+function startStatsPolling() {
+  if (state.statsInterval) return;
+  state.statsInterval = setInterval(async () => {
+    if (!state.trtc) return;
+    try {
+      const stats = await state.trtc.getStatistics();
+      if (!stats) return;
+
+      // RTT
+      const rttEl = $('stat-rtt');
+      if (rttEl && stats.rtt != null) rttEl.textContent = `${stats.rtt} ms`;
+
+      // Local video stats
+      const localVideo = stats.localStatistics?.find(s => s.mediaType === 'video');
+      if (localVideo) {
+        const uploadEl = $('stat-upload');
+        if (uploadEl) uploadEl.textContent = `${localVideo.bitrate || 0} kbps`;
+        const fpsEl = $('stat-fps');
+        if (fpsEl) fpsEl.textContent = `${localVideo.frameRate || 0}`;
+        const resEl = $('stat-resolution');
+        if (resEl && localVideo.frameWidth) resEl.textContent = `${localVideo.frameWidth}×${localVideo.frameHeight}`;
+      }
+
+      // Remote video stats
+      const remoteVideo = stats.remoteStatistics?.find(s => s.mediaType === 'video');
+      if (remoteVideo) {
+        const downloadEl = $('stat-download');
+        if (downloadEl) downloadEl.textContent = `${remoteVideo.bitrate || 0} kbps`;
+        const lossEl = $('stat-loss');
+        if (lossEl) lossEl.textContent = `${(remoteVideo.packetLoss || 0).toFixed(1)}%`;
+      }
+    } catch (e) {
+      console.warn('[Stats] polling error:', e);
+    }
+  }, 2000);
+}
+
+function stopStatsPolling() {
+  clearInterval(state.statsInterval);
+  state.statsInterval = null;
+}
+
+function startVolumeMonitoring() {
+  if (state.volumeInterval) return;
+  state.trtc.enableAudioVolumeEvaluation(300);
+  state.trtc.on(TRTC.EVENT.AUDIO_VOLUME, onAudioVolume);
+}
+
+function onAudioVolume(event) {
+  // event.result is array of { userId, volume } — empty userId = local
+  const bars = document.querySelectorAll('.vol-bar');
+  if (!bars.length) return;
+
+  const local = event.result?.find(r => !r.userId || r.userId === state.userId);
+  const vol = local?.volume || 0;
+
+  // vol is 0–100, map to 5 bars
+  const activeBars = vol <= 0 ? 0 : Math.min(5, Math.ceil(vol / 20));
+  bars.forEach((bar, i) => {
+    bar.classList.toggle('active', i < activeBars);
+  });
+}
+
+function stopVolumeMonitoring() {
+  if (state.trtc) {
+    try {
+      state.trtc.enableAudioVolumeEvaluation(-1);
+      state.trtc.off(TRTC.EVENT.AUDIO_VOLUME, onAudioVolume);
+    } catch (_) {}
+  }
+  clearInterval(state.volumeInterval);
+  state.volumeInterval = null;
+  // Reset bars
+  document.querySelectorAll('.vol-bar').forEach(bar => bar.classList.remove('active'));
 }
 
 // ─── Chat SDK Signaling ──────────────────────────────────────────────────────
@@ -423,6 +574,31 @@ async function joinRoom(roomId, userId, userSig, sdkAppId) {
     setCallStatus(t('statusError', error.message));
   });
 
+  // Network quality monitoring
+  state.trtc.on(TRTC.EVENT.NETWORK_QUALITY, (event) => {
+    // event.uplinkNetworkQuality & event.downlinkNetworkQuality: 0=unknown,1=excellent..6=down
+    const uplink = event.uplinkNetworkQuality || 0;
+    const downlink = event.downlinkNetworkQuality || 0;
+    // Use the worse of uplink/downlink as the overall quality
+    const quality = Math.max(uplink, downlink);
+    updateNetworkQuality(quality);
+  });
+
+  // Auto-reconnect: handle connection state changes
+  if (TRTC.EVENT.CONNECTION_STATE_CHANGED) {
+    state.trtc.on(TRTC.EVENT.CONNECTION_STATE_CHANGED, (event) => {
+      console.log('[TRTC] Connection state:', event.prevState, '->', event.state);
+      if (event.state === 'RECONNECTING') {
+        setCallStatus(t('reconnecting'));
+        updateNetworkQuality(6); // down
+      } else if (event.state === 'CONNECTED' && event.prevState === 'RECONNECTING') {
+        setCallStatus(t('reconnected'));
+        // Briefly show "reconnected" then switch back to "in call"
+        setTimeout(() => { if (state.inCall) setCallStatus(t('statusInCall')); }, 2000);
+      }
+    });
+  }
+
   // Receive AI transcription subtitles (type = 10000).
   // Transcription and translation arrive as SEPARATE messages:
   //   transcription msg: { payload: { text, end } }  — NO roundid
@@ -497,6 +673,11 @@ const TRANSLATION_TARGET_COUNT = 2; // en + zh
 
   await state.trtc.startLocalAudio();
   await state.trtc.startLocalVideo({ view: 'local-video' });
+
+  // Start call experience monitoring
+  startStatsPolling();
+  startVolumeMonitoring();
+
   // Note: AI transcription bot is started by Android (the caller) via StartAITranscription REST API.
   // Web does NOT call StartAITranscription to avoid creating a duplicate task with the same
   // bot userId, which can interfere with the translation feature.
@@ -506,6 +687,8 @@ async function leaveRoom() {
   if (!state.trtc) return;
   subtitleRounds.clear();
   lastTranscriptionText = '';
+  stopStatsPolling();
+  stopVolumeMonitoring();
   try {
     await state.trtc.stopLocalVideo();
     await state.trtc.stopLocalAudio();
@@ -563,6 +746,14 @@ async function endCall(reason = '') {
   state.camOff = false;
   state.screenShareActive = false;
   state.remoteUserId = null;
+  state.networkQuality = 0;
+  state.statsVisible = false;
+
+  // Hide call experience overlays
+  clearTimeout(state.weakNetworkTimer);
+  $('weak-network-toast')?.classList.add('hidden');
+  $('stats-panel')?.classList.add('hidden');
+  updateNetworkQuality(0);
 
   remotePlaceholder.style.display = 'flex';
   showScreen('login');
@@ -627,6 +818,12 @@ $('btn-toggle-cam').addEventListener('click', async () => {
   }
   $('btn-toggle-cam').classList.toggle('muted', state.camOff);
   // label is now managed in HTML ctrl-label span, no JS update needed
+});
+
+// ─── Stats panel toggle (tap timer to show/hide) ────────────────────────────
+$('call-timer').addEventListener('click', () => {
+  state.statsVisible = !state.statsVisible;
+  $('stats-panel').classList.toggle('hidden', !state.statsVisible);
 });
 
 // ─── Init language on load ────────────────────────────────────────────────────

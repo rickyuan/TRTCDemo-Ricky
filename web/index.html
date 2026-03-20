@@ -74,8 +74,45 @@
 
     <!-- Top status bar -->
     <div id="call-status-bar">
-      <span id="call-timer">00:00</span>
+      <div class="status-row">
+        <span id="call-timer">00:00</span>
+        <span id="network-quality" class="nq-indicator" title="Network quality">
+          <span class="nq-dot"></span>
+          <span class="nq-label">--</span>
+        </span>
+      </div>
       <span id="call-status-text">Connecting...</span>
+    </div>
+
+    <!-- Volume indicator (local mic level) -->
+    <div id="volume-indicator" class="volume-indicator">
+      <span class="vol-icon">🎤</span>
+      <div class="vol-bars">
+        <span class="vol-bar"></span>
+        <span class="vol-bar"></span>
+        <span class="vol-bar"></span>
+        <span class="vol-bar"></span>
+        <span class="vol-bar"></span>
+      </div>
+    </div>
+
+    <!-- Stats panel (toggled by tapping timer) -->
+    <div id="stats-panel" class="stats-panel hidden">
+      <div class="stats-title">Call Statistics</div>
+      <div class="stats-grid">
+        <div class="stat-item"><span class="stat-label">RTT</span><span id="stat-rtt" class="stat-value">--</span></div>
+        <div class="stat-item"><span class="stat-label">Upload</span><span id="stat-upload" class="stat-value">--</span></div>
+        <div class="stat-item"><span class="stat-label">Download</span><span id="stat-download" class="stat-value">--</span></div>
+        <div class="stat-item"><span class="stat-label">Video FPS</span><span id="stat-fps" class="stat-value">--</span></div>
+        <div class="stat-item"><span class="stat-label">Resolution</span><span id="stat-resolution" class="stat-value">--</span></div>
+        <div class="stat-item"><span class="stat-label">Packet Loss</span><span id="stat-loss" class="stat-value">--</span></div>
+      </div>
+    </div>
+
+    <!-- Weak network warning toast -->
+    <div id="weak-network-toast" class="weak-network-toast hidden">
+      <span class="wn-icon">⚠️</span>
+      <span id="weak-network-msg" class="wn-msg">Poor network quality</span>
     </div>
 
     <!-- Subtitle overlay -->

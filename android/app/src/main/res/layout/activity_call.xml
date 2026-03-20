@@ -91,7 +91,95 @@
             android:textColor="#8A8FA8"
             android:textSize="11sp" />
 
+        <!-- Network quality indicator -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="4dp">
+
+            <View
+                android:id="@+id/viewNetworkDot"
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:background="@android:color/darker_gray" />
+
+            <TextView
+                android:id="@+id/tvNetworkQuality"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="--"
+                android:textColor="#AAAAAA"
+                android:textSize="10sp"
+                android:layout_marginStart="5dp" />
+
+        </LinearLayout>
+
+        <!-- Call statistics (tap to toggle) -->
+        <LinearLayout
+            android:id="@+id/layoutStats"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginTop="6dp"
+            android:background="#88000000"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="4dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/tvStatsRtt"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#CCCCCC"
+                android:textSize="9sp"
+                android:fontFamily="monospace" />
+
+            <TextView
+                android:id="@+id/tvStatsBitrate"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#CCCCCC"
+                android:textSize="9sp"
+                android:fontFamily="monospace" />
+
+            <TextView
+                android:id="@+id/tvStatsFps"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#CCCCCC"
+                android:textSize="9sp"
+                android:fontFamily="monospace" />
+
+            <TextView
+                android:id="@+id/tvStatsLoss"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#CCCCCC"
+                android:textSize="9sp"
+                android:fontFamily="monospace" />
+
+        </LinearLayout>
+
     </LinearLayout>
+
+    <!-- ── Weak network warning banner ──────────────────────────────────── -->
+    <TextView
+        android:id="@+id/tvWeakNetwork"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="56dp"
+        android:background="#E8FF9500"
+        android:paddingHorizontal="18dp"
+        android:paddingVertical="8dp"
+        android:text="@string/weak_network"
+        android:textColor="#FFFFFF"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:elevation="10dp"
+        android:visibility="gone" />
 
     <!-- ── Subtitle overlay ─────────────────────────────────────────────── -->
     <!-- elevation=8dp ensures this renders above the controls panel (which has no elevation). -->

@@ -64,6 +64,15 @@
     <string name="chat_login_failed">Chat 登录失败: %1$d %2$s</string>
     <string name="send_failed">发送失败: %1$d %2$s</string>
 
+    <!-- Network quality & stats -->
+    <string name="nq_excellent">极好</string>
+    <string name="nq_good">良好</string>
+    <string name="nq_fair">一般</string>
+    <string name="nq_poor">较差</string>
+    <string name="nq_bad">很差</string>
+    <string name="nq_down">断开</string>
+    <string name="weak_network">⚠ 网络较差，通话可能受影响</string>
+
     <!-- Screen share notification -->
     <string name="notif_channel_name">屏幕共享</string>
     <string name="notif_channel_desc">TRTC 屏幕共享正在运行</string>
