@@ -17,7 +17,7 @@ object Config {
      * can reach the server (e.g. "http://192.168.1.100:3000").
      * For production: replace with your deployed server URL.
      */
-    const val SERVER_URL: String = "http://192.168.1.12:3000"  // LAN IP — accessible from real device
+    const val SERVER_URL: String = "http://172.20.10.2:3000"  // LAN IP — accessible from real device
 
     /**
      * Default android user ID (can be changed in the UI).

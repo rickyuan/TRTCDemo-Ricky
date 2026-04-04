@@ -19,7 +19,7 @@ const SDK_APP_ID = 20026228;
 
 // Backend server URL — all sensitive operations are proxied through here.
 // Change to your deployed server URL in production.
-const SERVER_URL = 'http://192.168.1.12:3000';
+const SERVER_URL = 'http://localhost:3000';
 
 // ─── i18n ─────────────────────────────────────────────────────────────────────
 const STRINGS = {
